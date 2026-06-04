@@ -297,6 +297,98 @@ suite('WAAPI', () => {
     utils.remove(targets, null, 'opacity');
   });
 
+  test('WAAPI stop-object arrays use per-stop durations and delays', () => {
+    const target = utils.$('#target-id');
+    const animation = waapi.animate(target, {
+      opacity: [
+        { to: 0.2, duration: 20, ease: 'linear' },
+        { to: 0.8, duration: 40, delay: 5 },
+      ],
+      autoplay: false,
+      ease: 'inOut',
+    });
+
+    expect(animation.duration).to.equal(20 + 0 + 40 + 5);
+    expect(animation.animations.length).to.equal(1);
+  });
+
+  test('WAAPI stop-object arrays honor explicit offsets on the total duration', () => {
+    const targets = utils.$('#target-id');
+    const animation = waapi.animate(targets, {
+      opacity: [
+        { to: 0.2, offset: 0 },
+        { to: 0.9, offset: 1 },
+      ],
+      duration: 100,
+      autoplay: false,
+      ease: 'linear',
+    });
+
+    expect(animation.duration).to.equal(100);
+    const offsets = animation.animations[0].effect.getKeyframes().map(frame => frame.offset);
+    expect(offsets).to.deep.equal([0, 1]);
+    animation.seek(50).commitStyles();
+    expect(utils.get(targets[0], 'opacity')).to.equal('0.55');
+  });
+
+  test('WAAPI stop-object explicit offsets place each value at its keyframe position', () => {
+    const targets = utils.$('#target-id');
+    const animation = waapi.animate(targets, {
+      opacity: [
+        { to: 0, offset: 0 },
+        { to: 1, offset: 0.25 },
+        { to: 0, offset: 1 },
+      ],
+      duration: 100,
+      autoplay: false,
+      ease: 'linear',
+    });
+
+    const offsets = animation.animations[0].effect.getKeyframes().map(frame => frame.offset);
+    expect(offsets).to.deep.equal([0, 0.25, 1]);
+    animation.seek(25).commitStyles();
+    expect(utils.get(targets[0], 'opacity')).to.equal('1');
+    animation.seek(0).commitStyles();
+    expect(utils.get(targets[0], 'opacity')).to.equal('0');
+  });
+
+  test('WAAPI stop-object points without per-stop timing distribute evenly', () => {
+    const targets = utils.$('#target-id');
+    const animation = waapi.animate(targets, {
+      opacity: [{ from: 0.1 }, { to: 0.5 }, { to: 0.9 }],
+      duration: 100,
+      autoplay: false,
+      ease: 'linear',
+    });
+
+    expect(animation.duration).to.equal(100);
+    const offsets = animation.animations[0].effect.getKeyframes().map(frame => frame.offset);
+    expect(offsets).to.deep.equal([0, 0.5, 1]);
+    animation.seek(0).commitStyles();
+    expect(utils.get(targets[0], 'opacity')).to.equal('0.1');
+    animation.seek(50).commitStyles();
+    expect(utils.get(targets[0], 'opacity')).to.equal('0.5');
+    animation.seek(100).commitStyles();
+    expect(utils.get(targets[0], 'opacity')).to.equal('0.9');
+  });
+
+  test('WAAPI stop-object point ease is outgoing (applied leaving the point)', () => {
+    const targets = utils.$('#target-id');
+    const ease = 'cubic-bezier(0.1, 0.2, 0.3, 0.4)';
+    const animation = waapi.animate(targets, {
+      opacity: [{ to: 0 }, { to: 1, ease }, { to: 0 }],
+      duration: 100,
+      autoplay: false,
+      ease: 'linear',
+    });
+
+    const keyframes = animation.animations[0].effect.getKeyframes();
+    expect(keyframes.map(frame => frame.offset)).to.deep.equal([0, 0.5, 1]);
+    // The ease attaches to the keyframe holding value 1 (the point it leaves).
+    expect(keyframes[1].easing).to.equal(ease);
+    expect(keyframes[0].easing).to.equal('linear');
+  });
+
   test('WAAPI ease cache should not cache functions', () => {
     const [ $target1, $target2 ] = utils.$('.target-class');
     const animation1 = waapi.animate($target1, {
