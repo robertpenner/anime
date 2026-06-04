@@ -304,6 +304,7 @@ export class WAAPIAnimation {
         }
 
         let parsedPropertyValue;
+        const isStopObjectArray = isArr(propertyValue) && propertyValue.length > 0 && isObj(/** @type {any} */(propertyValue[0])) && (!isUnd(/** @type {any} */(propertyValue[0]).to) || !isUnd(/** @type {any} */(propertyValue[0]).from));
         if (isObj(propertyValue)) {
           const tweenOptions = /** @type {WAAPITweenOptions} */(propertyValue);
           const tweenOptionsEase = setValue(tweenOptions.ease, easing);
@@ -334,6 +335,70 @@ export class WAAPIAnimation {
               elStyle.setProperty(key, keyframes[key][0]);
             }
           }
+        } else if (isStopObjectArray) {
+          const keyProp = individualTransformProperty ? `--${individualTransformProperty}` : name;
+          /** @type {Keyframe[]} */
+          const stopKeyframes = [];
+          const resolvedStops = propertyValue.map(stop => {
+            const stopDuration = getFunctionValue(setValue(stop.duration, duration), $el, i, parsedTargets, null, null) * timeScale;
+            const stopDelay = getFunctionValue(setValue(stop.delay, 0), $el, i, parsedTargets, null, null) * timeScale;
+            return { stop, stopDuration, stopDelay };
+          });
+          const hasExplicitOffsets = resolvedStops.some(stopInfo => !isUnd(stopInfo.stop.offset));
+          const hasPerStopTiming = propertyValue.some(stop => !isUnd(stop.duration) || !isUnd(stop.delay));
+
+          if (hasExplicitOffsets || !hasPerStopTiming) {
+            // WAAPI keyframe-point model: each stop is a single keyframe holding its value
+            // (`to`, or `from` as a starting-value seed). Offsets are either explicit or
+            // evenly distributed across the total `duration`. `ease` is outgoing
+            // (WAAPI-native): it defines the curve used to leave that keyframe.
+            tweenParams.duration = duration;
+            const lastIndex = resolvedStops.length - 1;
+            resolvedStops.forEach((stopInfo, index) => {
+              const stop = stopInfo.stop;
+              const offset = !isUnd(stop.offset) ? stop.offset : lastIndex > 0 ? index / lastIndex : 0;
+              const value = !isUnd(stop.to) ? stop.to : stop.from;
+              const keyframe = {
+                [keyProp]: normalizeTweenValue(name, value, $el, i, parsedTargets),
+                offset,
+              };
+              if (!isUnd(stop.ease)) keyframe.easing = parseWAAPIEasing(stop.ease);
+              stopKeyframes.push(keyframe);
+            });
+          } else {
+            // anime.js per-stop segment model: each stop animates from the previous value to its
+            // `to` value over its own duration, with optional trailing delay.
+            let cumulativeTime = 0;
+            const totalDuration = resolvedStops.reduce((total, stopInfo) => total + stopInfo.stopDuration + stopInfo.stopDelay, 0) || 1;
+            tweenParams.duration = totalDuration;
+
+            resolvedStops.forEach((stopInfo, index) => {
+              const stop = stopInfo.stop;
+              const stopEase = !isUnd(stop.ease) ? stop.ease : easing;
+              const parsedEase = parseWAAPIEasing(stopEase);
+              const startTime = cumulativeTime;
+              const endTime = startTime + stopInfo.stopDuration;
+              const startOffset = totalDuration > 0 ? startTime / totalDuration : 0;
+              const endOffset = totalDuration > 0 ? endTime / totalDuration : 1;
+              const startValue = index === 0 ?
+                (!isUnd(stop.from) ? normalizeTweenValue(name, stop.from, $el, i, parsedTargets) : individualTransformProperty ? getComputedStyle($el).getPropertyValue(`--${individualTransformProperty}`) : getComputedStyle($el)[name]) :
+                normalizeTweenValue(name, resolvedStops[index - 1].stop.to, $el, i, parsedTargets);
+              const endValue = normalizeTweenValue(name, stop.to, $el, i, parsedTargets);
+
+              if (stopKeyframes.length && stopKeyframes[stopKeyframes.length - 1].offset === startOffset) {
+                stopKeyframes[stopKeyframes.length - 1].easing = parsedEase;
+              } else {
+                stopKeyframes.push({ [keyProp]: startValue, offset: startOffset, easing: parsedEase });
+              }
+              stopKeyframes.push({ [keyProp]: endValue, offset: endOffset });
+              cumulativeTime = endTime + stopInfo.stopDelay;
+            });
+          }
+
+          if (individualTransformProperty) {
+            cachedTransforms[individualTransformProperty] = stopKeyframes;
+          }
+          addWAAPIAnimation(this, $el, name, stopKeyframes, tweenParams);
         } else {
           parsedPropertyValue = isArr(propertyValue) ?
                                 propertyValue.map((/** @type {any} */v) => normalizeTweenValue(name, v, $el, i, parsedTargets)) :

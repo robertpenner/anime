@@ -58,7 +58,7 @@ export const removeWAAPIAnimation = ($el, property, parent) => {
  * @param {WAAPIAnimation} parent
  * @param {DOMTarget} $el
  * @param {String} property
- * @param {PropertyIndexedKeyframes} keyframes
+ * @param {PropertyIndexedKeyframes|Keyframe[]} keyframes
  * @param {KeyframeAnimationOptions} params
  * @retun {globalThis.Animation}
  */
