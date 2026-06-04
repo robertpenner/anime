@@ -34,6 +34,28 @@ const animateWAAPIIndividualTransforms = () => {
   });
 }
 
+const animateKeyframeEasingComparison = () => {
+  waapi.animate('.container-D .square-keyframes', {
+    x: [
+      { to: '0px', duration: 500, ease: 'out' },
+      { to: '200px', duration: 700, delay: 150 },
+      { to: '0px', duration: 400, delay: 150, ease: 'in' },
+    ],
+    ease: 'ease-in-out',
+    duration: 1800,
+    loop: true,
+    autoplay: true,
+  });
+
+  waapi.animate('.container-D .square-array', {
+    x: [0, 200, 0],
+    ease: 'ease-in-out',
+    duration: 1800,
+    loop: true,
+    autoplay: true,
+  });
+}
+
 const animateJS = () => {
   animate('.container-C .square', {
     opacity: opacityScale,
@@ -57,6 +79,7 @@ const animateAll = () => {
   opacityScale = stagger(alternate ? [1, 0] : [0, 1], { grid: [10, 10], from: 'center' });
   animateWAAPI();
   animateWAAPIIndividualTransforms();
+  animateKeyframeEasingComparison();
   animateJS();
   alternate = !alternate;
 }

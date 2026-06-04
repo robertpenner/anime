@@ -1,5 +1,6 @@
 import {
   animate,
+  waapi,
 } from '../../../dist/modules/index.js';
 
 const easeOut = 'cubicBezier(0, 0, 0.58, 1)';
@@ -25,6 +26,26 @@ document.querySelector('.waapi').animate([
   easing: 'linear',
   fill: 'forwards',
   iterations: Infinity,
+});
+
+waapi.animate('.waapi', {
+  y: [
+    { to: '-2.5rem', duration: 1200, ease: 'out' },
+    { to: '2.5rem', duration: 1600, delay: 400 },
+    { to: '0rem', duration: 1200, delay: 400, ease: 'in' },
+  ],
+  x: [
+    { to: '17rem', duration: 1600, delay: 200 },
+    { to: '0rem', duration: 2400, delay: 200 },
+  ],
+  rotate: [
+    { to: '45deg', duration: 1200, ease: 'out' },
+    { to: '180deg', duration: 2800, delay: 400 },
+  ],
+  ease: 'linear',
+  duration: 4000,
+  loop: true,
+  autoplay: true,
 });
 
 animate('.anime', {
